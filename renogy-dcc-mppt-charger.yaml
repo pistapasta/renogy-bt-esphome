@@ -1,0 +1,385 @@
+esphome:
+  name: renogy-dcc-mppt-espnow
+  includes:
+    - renogy_dcc_utilities.h
+    - espnow_helpers.h
+
+  friendly_name: RENOGY DCC-MPTT Charger
+  comment: Controller BLE per DCDC+MPPT Renogy RBC50D1S  + Controllo Consumi + Controllo Umiditá/Temperatura
+esp32:
+  board: nodemcu-32s
+  framework:
+    type: esp-idf
+    advanced:
+      minimum_chip_revision: "3.1"
+  variant: ESP32
+  cpu_frequency: 240MHZ
+  flash_size: 4MB
+substitutions:
+  ble_mac_address: "00:00:00:00:00:00"  #MAC del RENOGY
+  target_espnow_mac_1: "00:00:00:00:00:00" # MAC (WiFi STA) del'ESP32 ricevente:
+  target_espnow_mac_2: "00:00:00:00:00:68" # MAC (WiFi STA) del'ESP32 ricevente:
+
+logger:
+
+ota:
+  - platform: esphome
+    encryption:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+esp32_ble_tracker:
+  scan_parameters:
+    active: true
+
+espnow:
+  id: Renogy_ESP
+  auto_add_peer: true
+  peers:
+    - ${target_espnow_mac_1}
+    - ${target_espnow_mac_2}
+
+# ID pacchetti (devono coincidere col ricevitore):
+#  0 stato | 1 batt % | 2 batt V | 3 batt A | 4 batt T | 5 ctrl T
+#  6 alt V | 7 alt A | 8 alt W | 9 pv V | 10 pv A | 11 pv W
+# 12 max chg W | 13 max dis W | 14 chg Ah | 15 dis Ah
+# 16 gen oggi | 17 cons oggi | 18 gen totale
+# 30 BLE presence
+
+script:
+  - id: espnow_send_queue
+    mode: queued
+    max_runs: 40
+    parameters:
+      payload: std::vector<uint8_t>
+    then:
+      - espnow.send:
+          address: "${target_espnow_mac_1}"
+          data: !lambda "return payload;"
+      - espnow.send:
+          address: "${target_espnow_mac_2}"
+          data: !lambda "return payload;"
+      - delay: 20ms
+text_sensor:
+  - platform: template
+    name: DCC_Charger_Status
+    id: charging_status
+    on_raw_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_text(0, x);'
+
+sensor:
+  - platform: template
+    name: DCC_Charger_Battery_Percentage
+    id: battery_percentage
+    device_class: "battery"
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(1, x);'
+
+  - platform: template
+    name: DCC_Charger_Battery_Voltage
+    id: battery_voltage
+    device_class: voltage
+    unit_of_measurement: "V"
+    accuracy_decimals: 1
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(2, x);'
+
+  - platform: template
+    name: DCC_Charger_Battery_Current
+    id: battery_current
+    device_class: "current"
+    unit_of_measurement: "A"
+    accuracy_decimals: 2
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(3, x);'
+
+  - platform: template
+    name: DCC_Charger_Battery_Temperature
+    id: battery_temperature
+    device_class: "temperature"
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(4, x);'
+
+  - platform: template
+    name: DCC_Charger_Controller_Temperature
+    id: controller_temperature
+    device_class: "temperature"
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(5, x);'
+
+  - platform: template
+    name: DCC_Charger_Alternator_Voltage
+    id: load_voltage
+    device_class: voltage
+    unit_of_measurement: "V"
+    accuracy_decimals: 1
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(6, x);'
+
+  - platform: template
+    name: DCC_Charger_Alternator_Current
+    id: load_current
+    device_class: current
+    unit_of_measurement: "A"
+    accuracy_decimals: 2
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(7, x);'
+
+  - platform: template
+    name: DCC_Charger_Alternator_Power
+    id: load_power
+    device_class: "power"
+    unit_of_measurement: "W"
+    accuracy_decimals: 0
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(8, x);'
+
+  - platform: template
+    name: DCC_Charger_Solar_Voltage
+    id: pv_voltage
+    device_class: voltage
+    unit_of_measurement: "V"
+    accuracy_decimals: 1
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(9, x);'
+
+  - platform: template
+    name: DCC_Charger_Solar_Current
+    id: pv_current
+    device_class: current
+    unit_of_measurement: "A"
+    accuracy_decimals: 2
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(10, x);'
+
+  - platform: template
+    name: DCC_Charger_Solar_Power
+    id: pv_power
+    device_class: "power"
+    unit_of_measurement: "W"
+    accuracy_decimals: 0
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(11, x);'
+
+  - platform: template
+    name: DCC_Charger_Max_Charging_Power_Today
+    id: max_charging_power_today
+    device_class: "power"
+    unit_of_measurement: "W"
+    accuracy_decimals: 0
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(12, x);'
+
+  - platform: template
+    name: DCC_Charger_Max_Discharging_Power_Today
+    id: max_discharging_power_today
+    device_class: "power"
+    unit_of_measurement: "W"
+    accuracy_decimals: 0
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(13, x);'
+
+  - platform: template
+    name: DCC_Charger_Charging_Ah_Today
+    id: charging_amp_hours_today
+    unit_of_measurement: "Ah"
+    accuracy_decimals: 0
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(14, x);'
+
+  - platform: template
+    name: DCC_Charger_Discharging_Ah_Today
+    id: discharging_amp_hours_today
+    unit_of_measurement: "Ah"
+    accuracy_decimals: 0
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(15, x);'
+
+  - platform: template
+    name: DCC_Charger_Power_Generation_Today
+    id: power_generation_today
+    device_class: "energy"
+    state_class: total_increasing
+    unit_of_measurement: "Wh"
+    accuracy_decimals: 0
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(16, x);'
+
+  - platform: template
+    name: DCC_Charger_Power_Consumption_Today
+    id: power_consumption_today
+    device_class: "energy"
+    unit_of_measurement: "Wh"
+    accuracy_decimals: 0
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(17, x);'
+
+  - platform: template
+    name: DCC_Charger_Power_Generation_Total
+    id: power_generation_total
+    device_class: "energy"
+    state_class: total_increasing
+    unit_of_measurement: "kWh"
+    accuracy_decimals: 1
+    on_value:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_float(18, x);'
+
+  - platform: ble_client
+    ble_client_id: renogy_rover_esp32_bc
+    id: renogy_rover_esp32_sensor
+    internal: true
+    type: characteristic
+    service_uuid: FFF0
+    characteristic_uuid: FFF1
+    notify: true
+    update_interval: never
+    lambda: |-
+      int receivedSize = x.size();
+      ESP_LOGD("ble_client_lambda", "Received bytes size: %d", receivedSize);
+      for (size_t i = 0; i < receivedSize; ++i) {
+        ESP_LOGD("main", "Response Byte %d: 0x%02X", i, x[i]);
+      }
+      if (receivedSize < 73) return NAN;
+
+      HandleRoverData(x);
+      return 0.0;
+
+ble_client:
+  - mac_address: ${ble_mac_address}
+    name: Renogy Rover
+    id: renogy_rover_esp32_bc
+    auto_connect: true
+    on_connect:
+      then:
+        - logger.log:
+            format: BLE client connected to rover
+            level: DEBUG
+        - output.turn_on: output_gpio_LED
+    on_disconnect:
+      then:
+        - logger.log:
+            format: BLE client disconnected from rover
+            level: DEBUG
+        - output.turn_off: output_gpio_LED
+
+interval:
+  - interval: 30s
+    then:
+      - ble_client.ble_write:
+          characteristic_uuid: "FFD1"
+          service_uuid: "FFD0"
+          id: renogy_rover_esp32_bc
+          value: !lambda |-
+                    vector<uint8_t> request = GetRoverRequest();
+                    return request;
+
+binary_sensor:
+  - platform: ble_presence
+    mac_address: ${ble_mac_address}
+    name: "Renogy BLE Presence Rover"
+    entity_category: "DIAGNOSTIC"
+    on_state:
+      then:
+        - script.execute:
+            id: espnow_send_queue
+            payload: !lambda 'return espnow_pack_bool(30, x);'
+
+switch:
+  - platform: template
+    name: "Rover Load Switch"
+    id: load_switch
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - ble_client.ble_write:
+          id: renogy_rover_esp32_bc
+          service_uuid: "FFD0"
+          characteristic_uuid: "FFD1"
+          value: !lambda |-
+            vector<uint8_t> request = GetLoadControlRequest(true);
+            return request;
+    turn_off_action:
+      - ble_client.ble_write:
+          id: renogy_rover_esp32_bc
+          service_uuid: "FFD0"
+          characteristic_uuid: "FFD1"
+          value: !lambda |-
+            vector<uint8_t> request = GetLoadControlRequest(false);
+            return request;
+
+web_server:
+  version: 3
+
+api:
+  encryption:
+    key: !secret pistapasta_encryption_key
+
+output:
+  - platform: gpio
+    id: output_gpio_LED
+    pin: GPIO2
