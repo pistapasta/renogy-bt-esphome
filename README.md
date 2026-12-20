@@ -1,15 +1,19 @@
 # renogy-bt-esphome
 ESPHome implementation to pull data from BT-enabled Renogy devices
+* tested on DCC50S 12V 50A DC-DC (SKU: RBC50D1S-BT-IT)
 
 ## Setup
-- renogy_batteries.yaml is configured to connect to a single Renogy BT device (currently tested on a BT-2 connected to five batteries in a daisy-chained configuration.) There are TODOs in the yaml that indicate places where updates should be made, or at least pertinent information for the user is available.
+- renogy_batteries.yaml is configured to connect to a single Renogy BT device (currently tested on a BT-2 connected to five batteries in a daisy-chained configuration.) There are TODOs in the yaml that indicate places where updates should be made, or at least pertinent information for the user is available.  
 
-  - renogy_battery_utilities.h contains methods to do the payload creation and response parsing for communicating with the BT device. This file shouldn't require any editing in order to get things running.
-
+- renogy_battery_utilities.h contains methods to do the payload creation and response parsing for communicating with the BT device. This file shouldn't require any editing in order to get things running.
 
 - renogy_rover.yaml is configured to connect to a Renogy BT device (tested on a BT-2.) There are TODOs in the yaml that indicate place where updates should be made.
 
-  - renogy_rover_utilities.h contains methods to do the payload creation and response parsing for communicating with the BT device. This file shouldn't require any editing in order to get things running.
+- renogy-dcc-mppt-charger.yaml is a clone of renogy_rover.yaml where I added ESPNOW Communication
+
+- renogy_rover_utilities.h contains methods to do the payload creation and response parsing for communicating with the BT device. This file shouldn't require any editing in order to get things running.
+
+- espnow_helpers.h contains basic communication to espnow receiver
 
 ### Getting started with ESPHome
 If you don't yet have any experience with ESPHome, I recommend looking here for guidance: https://esphome.io/guides/getting_started_command_line
