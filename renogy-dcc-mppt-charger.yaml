@@ -5,7 +5,7 @@ esphome:
     - espnow_helpers.h
 
   friendly_name: RENOGY DCC-MPTT Charger
-  comment: Controller BLE per DCDC+MPPT Renogy RBC50D1S  + Controllo Consumi + Controllo Umiditá/Temperatura
+  comment: Controller BLE per DCDC+MPPT Renogy RBC50D1S
 esp32:
   board: nodemcu-32s
   framework:
